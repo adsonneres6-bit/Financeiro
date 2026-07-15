@@ -140,6 +140,8 @@ function mapVariableExpense(r: Row): VariableExpense {
     amount: Number(r.amount),
     date: r.expense_date ?? r.created_at,
     createdAt: r.created_at,
+    createdByName: r.created_by_name ?? null,
+    updatedByName: r.updated_by_name ?? null,
   };
 }
 
@@ -442,11 +444,14 @@ export async function fetchVariableExpenses(): Promise<VariableExpense[]> {
 
 export async function insertVariableExpense(input: {
   monthId: string; name: string; amount: number; date: string;
+  operatorId?: string | null; operatorName?: string | null;
 }): Promise<VariableExpense> {
-  const row = {
+  const row: Record<string, unknown> = {
     month_id: input.monthId || null, description: input.name,
     amount: input.amount, expense_date: input.date,
   };
+  if (input.operatorId) row.created_by = input.operatorId;
+  if (input.operatorName) row.created_by_name = input.operatorName;
   dbLog('variable_expenses', 'INSERT', row);
   const { data, error } = await supabase.from('variable_expenses').insert(row).select('*').single();
   if (error) dbError('variable_expenses', 'INSERT', error, row);
@@ -455,11 +460,14 @@ export async function insertVariableExpense(input: {
 
 export async function updateVariableExpense(id: string, patch: Partial<{
   name: string; amount: number; date: string | null;
+  operatorId?: string | null; operatorName?: string | null;
 }>): Promise<void> {
   const snake: Record<string, unknown> = {};
   if ('name' in patch) snake.description = patch.name;
   if ('amount' in patch) snake.amount = patch.amount;
   if ('date' in patch) snake.expense_date = patch.date;
+  if (patch.operatorId) snake.updated_by = patch.operatorId;
+  if (patch.operatorName) snake.updated_by_name = patch.operatorName;
   dbLog('variable_expenses', 'UPDATE', { id, ...snake });
   const { error } = await supabase.from('variable_expenses').update(snake).eq('id', id);
   if (error) dbError('variable_expenses', 'UPDATE', error, { id, ...snake });

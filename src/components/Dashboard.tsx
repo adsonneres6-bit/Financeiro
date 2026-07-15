@@ -167,8 +167,8 @@ export function Dashboard({ store, onAddWeeks, onGoWeek }: DashboardProps) {
               <p className="font-bold text-slate-900 dark:text-white">{formatCurrency(activeSummary.paidTotal)}</p>
             </div>
             {activeSummary.isReceived ? (
-              <div className={`rounded-lg p-3 ${activeSummary.balance >= 0 ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'bg-red-50 dark:bg-red-500/10'}`}>
-                <p className="text-xs text-slate-400">Saldo disponível</p>
+              <div className="rounded-lg bg-emerald-50 p-3 dark:bg-emerald-500/10">
+                <p className="text-xs text-slate-400">Recebido líquido</p>
                 <p className={`font-bold ${activeSummary.balance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                   {formatCurrency(activeSummary.balance)}
                 </p>

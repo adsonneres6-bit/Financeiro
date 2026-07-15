@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useStore } from './store';
 import { useAuth } from './hooks/useAuth';
-import { LoginScreen } from './components/LoginScreen';
+import { LoginScreen, WelcomeScreen } from './components/LoginScreen';
 import { Dashboard } from './components/Dashboard';
 import { Planning } from './components/Planning';
 import { BillsView } from './components/BillsView';
@@ -21,10 +21,10 @@ type View = 'dashboard' | 'planning' | 'bills' | 'incomes' | 'expenses' | 'categ
 
 const navItems: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'planning', label: 'Planejamento', icon: Layers },
   { id: 'bills', label: 'Contas', icon: FileText },
   { id: 'incomes', label: 'Recebimentos', icon: TrendingUp },
   { id: 'expenses', label: 'Gastos Extras', icon: Wallet },
+  { id: 'planning', label: 'Planejamento', icon: Layers },
   { id: 'categories', label: 'Categorias', icon: Tag },
   { id: 'history', label: 'Histórico', icon: History },
 ];
@@ -53,8 +53,18 @@ function App() {
     );
   }
 
-  if (!auth.operator) {
+  if (!auth.operator && !auth.deviceUser) {
     return <LoginScreen onLogin={auth.signInWithPhone} error={auth.error} />;
+  }
+
+  if (!auth.operator && auth.deviceUser) {
+    return (
+      <WelcomeScreen
+        userName={auth.deviceUser.name}
+        onEnter={auth.enterAsDeviceUser}
+        onSwitchUser={auth.switchUser}
+      />
+    );
   }
 
   if (error) {
@@ -115,7 +125,7 @@ function App() {
                   <button
                     onClick={auth.signOut}
                     className="flex-shrink-0 rounded-lg border border-slate-200 p-1.5 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:hover:bg-red-500/10 sm:p-2"
-                    title="Trocar usuário"
+                    title="Sair"
                   >
                     <LogOut size={18} />
                   </button>

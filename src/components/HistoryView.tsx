@@ -39,6 +39,7 @@ const eventLabels: Record<string, string> = {
   recebimento_alterado: 'Recebimento alterado',
   gasto_variavel_cadastrado: 'Gasto extra cadastrado',
   gasto_variavel_alterado: 'Gasto extra alterado',
+  gasto_variavel_excluido: 'Gasto extra excluído',
   mes_criado: 'Mês criado',
   categoria_criada: 'Categoria criada',
   categoria_alterada: 'Categoria alterada',

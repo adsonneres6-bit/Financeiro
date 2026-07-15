@@ -18,6 +18,7 @@ export type HistoryEventType =
   | 'recebimento_alterado'
   | 'gasto_variavel_cadastrado'
   | 'gasto_variavel_alterado'
+  | 'gasto_variavel_excluido'
   | 'mes_criado'
   | 'categoria_criada'
   | 'categoria_alterada';
@@ -105,6 +106,8 @@ export interface VariableExpense {
   amount: number;
   date: string;
   createdAt: string;
+  createdByName?: string | null;
+  updatedByName?: string | null;
 }
 
 export interface Operator {

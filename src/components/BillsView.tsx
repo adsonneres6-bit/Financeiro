@@ -171,7 +171,7 @@ export function BillsView({ store }: BillsViewProps) {
               <p className={`font-bold ${availableBalance >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-red-600 dark:text-red-400'}`}>
                 {formatCurrency(availableBalanceDisplay)}
               </p>
-            </div>
+            </div> 
           </div>
         </div>
       )}

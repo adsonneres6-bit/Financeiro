@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Plus, Search, Trash2, Edit3, TrendingDown } from 'lucide-react';
+import { Plus, Search, Trash2, Edit3, TrendingDown, User } from 'lucide-react';
 import type { Store } from '../store';
 import type { VariableExpense } from '../types';
-import { formatCurrency, formatDate, isoToDateInput, dateInputToISO } from '../utils';
-import { Modal } from './Modal';
+import { formatCurrency, formatDate, formatDateTime, isoToDateInput, dateInputToISO } from '../utils';
+import { Modal, ConfirmDialog } from './Modal';
 import { TextField } from './Fields';
 
 export function ExpensesView({ store }: { store: Store }) {
@@ -12,6 +12,7 @@ export function ExpensesView({ store }: { store: Store }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<VariableExpense | null>(null);
   const [search, setSearch] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<VariableExpense | null>(null);
 
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -88,14 +89,33 @@ export function ExpensesView({ store }: { store: Store }) {
           {expenses.map((exp) => (
             <div
               key={exp.id}
-              className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/5"
+              className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/5"
             >
               <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-500/20">
                 <TrendingDown size={18} className="text-amber-600 dark:text-amber-400" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-slate-900 dark:text-white">{exp.name}</p>
-                <p className="text-xs text-slate-400">{formatDate(exp.date)}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
+                  <span>{formatDate(exp.date)}</span>
+                  {exp.createdByName && (
+                    <>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <User size={10} /> Cadastrado por: {exp.createdByName}
+                      </span>
+                      <span>· {formatDateTime(exp.createdAt)}</span>
+                    </>
+                  )}
+                  {exp.updatedByName && (
+                    <>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <User size={10} /> Alterado por: {exp.updatedByName}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
               <span className="flex-shrink-0 font-bold text-amber-600 dark:text-amber-400">
                 -{formatCurrency(exp.amount)}
@@ -103,7 +123,7 @@ export function ExpensesView({ store }: { store: Store }) {
               <button onClick={() => openForm(exp)} className="rounded p-1.5 text-slate-400 transition-colors hover:text-blue-600">
                 <Edit3 size={16} />
               </button>
-              <button onClick={() => deleteVariableExpense(exp.id)} className="rounded p-1.5 text-slate-400 transition-colors hover:text-red-600">
+              <button onClick={() => setDeleteTarget(exp)} className="rounded p-1.5 text-slate-400 transition-colors hover:text-red-600">
                 <Trash2 size={16} />
               </button>
             </div>
@@ -134,6 +154,16 @@ export function ExpensesView({ store }: { store: Store }) {
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Excluir gasto extra"
+        message={`Deseja excluir "${deleteTarget?.name}"? Esta ação não pode ser desfeita.`}
+        confirmLabel="Excluir"
+        danger
+        onConfirm={() => { if (deleteTarget) deleteVariableExpense(deleteTarget.id); setDeleteTarget(null); }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

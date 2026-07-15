@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Plus, Search, Trash2, Edit3, TrendingUp } from 'lucide-react';
+import { Plus, Search, Trash2, TrendingUp } from 'lucide-react';
 import type { Store } from '../store';
 import type { Income } from '../types';
 import { formatCurrency, formatDate, isoToDateInput, dateInputToISO, computeAllWeekSummaries } from '../utils';
-import { Modal } from './Modal';
+import { Modal, ConfirmDialog } from './Modal';
 import { TextField, TextAreaField, SelectField } from './Fields';
 import { weekStatusLabels } from '../store';
 
@@ -12,10 +12,10 @@ interface IncomesViewProps {
 }
 
 export function IncomesView({ store }: IncomesViewProps) {
-  const { data, addIncome, updateIncome, deleteIncome } = store;
+  const { data, addIncome, deleteIncome } = store;
   const monthId = data.currentMonthId;
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Income | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Income | null>(null);
   const [search, setSearch] = useState('');
   const [filterWeek, setFilterWeek] = useState('');
 
@@ -30,7 +30,6 @@ export function IncomesView({ store }: IncomesViewProps) {
   const allWeeks = data.weeks.filter((w) => w.monthId === monthId).sort((a, b) => a.order - b.order);
   const summaries = computeAllWeekSummaries(data, monthId);
 
-  // Only non-concluded weeks are available for linking a new income
   const availableWeeks = allWeeks.filter((w) => {
     const s = summaries.find((s) => s.week.id === w.id);
     return s?.status !== 'concluida';
@@ -46,26 +45,41 @@ export function IncomesView({ store }: IncomesViewProps) {
   } else if (filterWeek) {
     incomes = incomes.filter((i) => i.weekId === filterWeek);
   }
-  incomes = [...incomes].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const openForm = (inc?: Income) => {
-    if (inc) {
-      setEditing(inc);
-      setName(inc.name);
-      setAmount(String(inc.amount));
-      setDate(isoToDateInput(inc.date));
-      setNote(inc.note ?? '');
-      setWeekId(inc.weekId ?? '');
+  // Sort by week order ascending, then by date ascending within the same week
+  incomes = [...incomes].sort((a, b) => {
+    const weekA = data.weeks.find((w) => w.id === a.weekId);
+    const weekB = data.weeks.find((w) => w.id === b.weekId);
+    const orderA = weekA?.order ?? 999;
+    const orderB = weekB?.order ?? 999;
+    if (orderA !== orderB) return orderA - orderB;
+    return new Date(a.date).getTime() - new Date(b.date).getTime();
+  });
+
+  const openForm = () => {
+    setName('Shopee');
+    setAmount('');
+    setNote('');
+    const firstWeek = availableWeeks[0];
+    const defaultWeekId = firstWeek?.id ?? '';
+    setWeekId(defaultWeekId);
+    // Auto-fill date from the selected week's expectedReceiptDate
+    if (firstWeek?.expectedReceiptDate) {
+      setDate(isoToDateInput(firstWeek.expectedReceiptDate));
     } else {
-      setEditing(null);
-      setName('Shopee');
-      setAmount('');
       setDate(isoToDateInput(new Date().toISOString()));
-      setNote('');
-      // Default to first available week, or empty for "Sem semana"
-      setWeekId(availableWeeks[0]?.id ?? '');
     }
     setFormOpen(true);
+  };
+
+  const handleWeekChange = (newWeekId: string) => {
+    setWeekId(newWeekId);
+    if (newWeekId) {
+      const week = allWeeks.find((w) => w.id === newWeekId);
+      if (week?.expectedReceiptDate) {
+        setDate(isoToDateInput(week.expectedReceiptDate));
+      }
+    }
   };
 
   const handleSave = () => {
@@ -78,8 +92,7 @@ export function IncomesView({ store }: IncomesViewProps) {
       weekId: weekId || null,
       monthId,
     };
-    if (editing) updateIncome(editing.id, payload);
-    else addIncome(payload);
+    addIncome(payload);
     setFormOpen(false);
   };
 
@@ -93,7 +106,7 @@ export function IncomesView({ store }: IncomesViewProps) {
           <p className="text-sm text-slate-500">Total exibido: {formatCurrency(total)}</p>
         </div>
         <button
-          onClick={() => openForm()}
+          onClick={openForm}
           className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
         >
           <Plus size={16} /> Adicionar recebimento
@@ -108,9 +121,9 @@ export function IncomesView({ store }: IncomesViewProps) {
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{s.week.name}</p>
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                 s.status === 'concluida' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
-                : s.status === 'parcialmente_paga' ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400'
-                : s.status === 'recebida' ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
-                : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'
+                  : s.status === 'parcialmente_paga' ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400'
+                  : s.status === 'recebida' ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+                  : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'
               }`}>
                 {weekStatusLabels[s.status]}
               </span>
@@ -162,10 +175,7 @@ export function IncomesView({ store }: IncomesViewProps) {
                   </div>
                 </div>
                 <span className="font-semibold text-emerald-600 dark:text-emerald-400">+{formatCurrency(inc.amount)}</span>
-                <button onClick={() => openForm(inc)} className="rounded p-1.5 text-slate-400 hover:text-blue-600">
-                  <Edit3 size={16} />
-                </button>
-                <button onClick={() => deleteIncome(inc.id)} className="rounded p-1.5 text-slate-400 hover:text-red-600">
+                <button onClick={() => setDeleteTarget(inc)} className="rounded p-1.5 text-slate-400 hover:text-red-600">
                   <Trash2 size={16} />
                 </button>
               </div>
@@ -174,14 +184,14 @@ export function IncomesView({ store }: IncomesViewProps) {
         </div>
       )}
 
-      <Modal open={formOpen} onClose={() => setFormOpen(false)} title={editing ? 'Editar recebimento' : 'Adicionar recebimento'} size="md">
+      <Modal open={formOpen} onClose={() => setFormOpen(false)} title="Adicionar recebimento" size="md">
         <div className="space-y-4">
           <TextField label="Descrição" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Shopee" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextField label="Valor (R$)" type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
             <TextField label="Data" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <SelectField label="Semana" value={weekId} onChange={(e) => setWeekId(e.target.value)}>
+          <SelectField label="Semana" value={weekId} onChange={(e) => handleWeekChange(e.target.value)}>
             <option value="">Sem semana</option>
             {availableWeeks.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </SelectField>
@@ -189,11 +199,21 @@ export function IncomesView({ store }: IncomesViewProps) {
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
             <button onClick={() => setFormOpen(false)} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Cancelar</button>
             <button onClick={handleSave} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
-              {editing ? 'Salvar' : 'Adicionar'}
+              Adicionar
             </button>
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Excluir recebimento"
+        message={`Deseja excluir "${deleteTarget?.name}"? Esta ação não pode ser desfeita.`}
+        confirmLabel="Excluir"
+        danger
+        onConfirm={() => { if (deleteTarget) deleteIncome(deleteTarget.id); setDeleteTarget(null); }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

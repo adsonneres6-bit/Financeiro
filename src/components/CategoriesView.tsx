@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { Plus, Search, Edit3, Trash2 } from 'lucide-react';
 import type { Store } from '../store';
 import type { Category } from '../types';
-import { getIcon } from '../icons';
+import { getIcon, iconOptions, suggestIcon } from '../icons';
 import { Modal, ConfirmDialog } from './Modal';
 import { TextField, ColorField } from './Fields';
-
-const iconOptions = ['Home', 'Car', 'CreditCard', 'Gamepad2', 'HeartPulse', 'ShoppingCart', 'Package'];
 
 export function CategoriesView({ store }: { store: Store }) {
   const { data, addCategory, updateCategory, deleteCategory } = store;
@@ -97,7 +95,10 @@ export function CategoriesView({ store }: { store: Store }) {
 
       <Modal open={formOpen} onClose={() => setFormOpen(false)} title={editing ? 'Editar categoria' : 'Nova categoria'} size="sm">
         <div className="space-y-4">
-          <TextField label="Nome" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Mercado" />
+          <TextField label="Nome" value={name} onChange={(e) => {
+            setName(e.target.value);
+            if (!editing) setIcon(suggestIcon(e.target.value));
+          }} placeholder="Ex: Mercado" />
           <ColorField label="Cor" value={color} onChange={setColor} />
           <div>
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Ícone</span>

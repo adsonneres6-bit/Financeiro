@@ -3,6 +3,7 @@ import type { Operator } from '../types';
 import { fetchOperatorByPhone } from '../services/db';
 
 const STORAGE_KEY = 'fluxo_device_user';
+const SESSION_KEY = 'fluxo_session_active';
 
 interface DeviceUser {
   id: string;
@@ -34,58 +35,56 @@ function clearDeviceUser(): void {
   localStorage.removeItem(STORAGE_KEY);
 }
 
+function loadSession(): boolean {
+  return localStorage.getItem(SESSION_KEY) === 'true';
+}
+
+function saveSession(active: boolean): void {
+  if (active) localStorage.setItem(SESSION_KEY, 'true');
+  else localStorage.removeItem(SESSION_KEY);
+}
+
+function operatorFromDeviceUser(du: DeviceUser): Operator {
+  return {
+    id: du.id,
+    name: du.name,
+    phone: du.phone,
+    active: true,
+    createdAt: '',
+    updatedAt: '',
+  };
+}
+
 export function useAuth() {
+  const [deviceUser, setDeviceUser] = useState<DeviceUser | null>(null);
   const [operator, setOperator] = useState<Operator | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let mounted = true;
     const du = loadDeviceUser();
-    if (!du) {
-      if (mounted) setLoading(false);
-      return;
+    if (du) setDeviceUser(du);
+
+    // F5 / page refresh: if a session was active, restore it automatically
+    if (du && loadSession()) {
+      setOperator(operatorFromDeviceUser(du));
     }
-    // Validate that the stored operator still exists in the database
-    fetchOperatorByPhone(du.phone)
-      .then((op) => {
-        if (!mounted) return;
-        if (op && op.active) {
-          setOperator(op);
-        } else {
-          // Operator was removed or deactivated — clear local storage
-          clearDeviceUser();
-        }
-        setLoading(false);
-      })
-      .catch(() => {
-        // Network/DB error — still trust the local record so the app works offline
-        if (mounted) {
-          setOperator({
-            id: du.id,
-            name: du.name,
-            phone: du.phone,
-            active: true,
-            createdAt: '',
-            updatedAt: '',
-          });
-          setLoading(false);
-        }
-      });
-    return () => { mounted = false; };
+    setLoading(false);
   }, []);
 
   const signInWithPhone = useCallback(async (phone: string): Promise<boolean> => {
     setError(null);
-    const normalized = normalizePhone(phone);
+    const normalized = phone.replace(/\D/g, '');
     try {
       const op = await fetchOperatorByPhone(normalized);
       if (!op || !op.active) {
         setError('Telefone não autorizado.');
         return false;
       }
-      saveDeviceUser(op);
+      const du = saveDeviceUser(op);
+      setDeviceUser(du);
       setOperator(op);
+      saveSession(true);
       return true;
     } catch {
       setError('Erro ao verificar telefone. Tente novamente.');
@@ -93,15 +92,36 @@ export function useAuth() {
     }
   }, []);
 
+  const enterAsDeviceUser = useCallback(() => {
+    if (!deviceUser) return;
+    setOperator(operatorFromDeviceUser(deviceUser));
+    saveSession(true);
+  }, [deviceUser]);
+
+  // Sair: end current session but keep device identification
   const signOut = useCallback(() => {
-    clearDeviceUser();
     setOperator(null);
     setError(null);
+    saveSession(false);
   }, []);
 
-  return { operator, loading, error, signInWithPhone, signOut };
+  // Trocar usuário: wipe device identification entirely
+  const switchUser = useCallback(() => {
+    clearDeviceUser();
+    setDeviceUser(null);
+    setOperator(null);
+    setError(null);
+    saveSession(false);
+  }, []);
+
+  return { deviceUser, operator, loading, error, signInWithPhone, enterAsDeviceUser, signOut, switchUser };
 }
 
-function normalizePhone(phone: string): string {
-  return phone.replace(/\D/g, '');
+export function formatPhoneMask(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length === 0) return '';
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
