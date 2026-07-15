@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
   LayoutDashboard, Layers, FileText, Tag, History, Sun, Moon,
-  Wallet, Menu, X, TrendingUp,
+  Wallet, Menu, X, TrendingUp, LogOut,
 } from 'lucide-react';
 import { useStore } from './store';
+import { useAuth } from './hooks/useAuth';
+import { LoginScreen } from './components/LoginScreen';
 import { Dashboard } from './components/Dashboard';
 import { Planning } from './components/Planning';
 import { BillsView } from './components/BillsView';
@@ -22,13 +24,14 @@ const navItems: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'planning', label: 'Planejamento', icon: Layers },
   { id: 'bills', label: 'Contas', icon: FileText },
   { id: 'incomes', label: 'Recebimentos', icon: TrendingUp },
-  { id: 'expenses', label: 'Gastos Variáveis', icon: Wallet },
+  { id: 'expenses', label: 'Gastos Extras', icon: Wallet },
   { id: 'categories', label: 'Categorias', icon: Tag },
   { id: 'history', label: 'Histórico', icon: History },
 ];
 
 function App() {
-  const store = useStore();
+  const auth = useAuth();
+  const store = useStore(auth.operator);
   const { data, toggleTheme, loading, error } = store;
   const [view, setView] = useState<View>('dashboard');
   const [addWeeksOpen, setAddWeeksOpen] = useState(false);
@@ -37,17 +40,21 @@ function App() {
 
   const isDark = data.theme === 'dark';
 
-  if (loading) {
+  if (auth.loading || loading) {
     return (
       <div className={isDark ? 'dark' : ''}>
         <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
           <div className="flex flex-col items-center gap-3">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600 dark:border-slate-700 dark:border-t-blue-400" />
-            <p className="text-sm text-slate-500 dark:text-slate-400">Carregando dados...</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Carregando...</p>
           </div>
         </div>
       </div>
     );
+  }
+
+  if (!auth.operator) {
+    return <LoginScreen onLogin={auth.signInWithPhone} error={auth.error} />;
   }
 
   if (error) {
@@ -100,6 +107,20 @@ function App() {
               >
                 {isDark ? <Sun size={18} /> : <Moon size={18} />}
               </button>
+              {auth.operator && (
+                <div className="flex items-center gap-2">
+                  <div className="hidden text-right sm:block">
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">{auth.operator.name}</p>
+                  </div>
+                  <button
+                    onClick={auth.signOut}
+                    className="flex-shrink-0 rounded-lg border border-slate-200 p-1.5 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:hover:bg-red-500/10 sm:p-2"
+                    title="Trocar usuário"
+                  >
+                    <LogOut size={18} />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>

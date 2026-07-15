@@ -11,7 +11,7 @@ export function MonthSelector({ store }: { store: Store }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [month, setMonth] = useState(new Date().getMonth() + 1);
 
-  const sortedMonths = [...data.months].sort((a, b) => b.year - a.year || b.month - a.month);
+  const sortedMonths = [...data.months].sort((a, b) => a.year - b.year || a.month - b.month);
 
   const handleCreate = () => {
     createMonth(year, month);

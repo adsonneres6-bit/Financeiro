@@ -107,6 +107,15 @@ export interface VariableExpense {
   createdAt: string;
 }
 
+export interface Operator {
+  id: string;
+  name: string;
+  phone: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface HistoryEntry {
   id: string;
   eventType: HistoryEventType;
@@ -117,6 +126,8 @@ export interface HistoryEntry {
   billId: string | null;
   incomeId: string | null;
   expenseId: string | null;
+  operatorId: string | null;
+  operatorName: string;
 }
 
 export interface WeekSummary {

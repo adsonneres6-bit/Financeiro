@@ -1,6 +1,7 @@
 import { useState, useEffect, type DragEvent } from 'react';
 import {
   Plus, GripVertical, Trash2, Edit3, Inbox, Layers, ArrowRight, Calendar,
+  ChevronDown, ChevronRight,
 } from 'lucide-react';
 import type { Store } from '../store';
 import type { Bill, Week } from '../types';
@@ -45,15 +46,29 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
   const [deleteWeekTarget, setDeleteWeekTarget] = useState<Week | null>(null);
   const [editingWeek, setEditingWeek] = useState<Week | null>(null);
   const [moveBillTarget, setMoveBillTarget] = useState<Bill | null>(null);
-  const [expandedWeekId, setExpandedWeekId] = useState<string | null>(null);
+  const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(new Set());
 
   // Auto-expand focused week
   useEffect(() => {
     if (focusWeekId) {
-      setExpandedWeekId(focusWeekId);
+      setExpandedWeeks((prev) => new Set(prev).add(focusWeekId));
       onClearFocus?.();
     }
   }, [focusWeekId, onClearFocus]);
+
+  // Auto-expand active (non-completed) weeks on mount / when summaries change
+  useEffect(() => {
+    setExpandedWeeks((prev) => {
+      const next = new Set(prev);
+      for (const s of summaries) {
+        if (s.status !== 'concluida') {
+          next.add(s.week.id);
+        }
+      }
+      return next;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monthId]);
 
   if (!monthId) return null;
   const month = data.months.find((m) => m.id === monthId);
@@ -65,8 +80,14 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
   const monthSummary = computeMonthSummary(data, monthId);
 
   // Auto-expand the active week by default
-  const activeWeek = summaries.find((s) => s.status !== 'concluida');
-  const defaultExpandedId = expandedWeekId ?? activeWeek?.week.id ?? weeks[0]?.id ?? null;
+  const toggleWeek = (weekId: string) => {
+    setExpandedWeeks((prev) => {
+      const next = new Set(prev);
+      if (next.has(weekId)) next.delete(weekId);
+      else next.add(weekId);
+      return next;
+    });
+  };
 
   const handleDragStart = (e: DragEvent, billId: string) => {
     setDraggedBillId(billId);
@@ -165,7 +186,7 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
         {weeks.map((week) => {
           const summary = summaries.find((s) => s.week.id === week.id);
           const weekBills = sortBillsByPriority(getBillsOfWeek(data, week.id));
-          const isExpanded = defaultExpandedId === week.id;
+          const isExpanded = expandedWeeks.has(week.id);
 
           return (
             <div
@@ -184,9 +205,10 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => setExpandedWeekId(isExpanded ? null : week.id)}
-                      className="text-sm font-semibold text-slate-700 dark:text-slate-300"
+                      onClick={() => toggleWeek(week.id)}
+                      className="flex items-center gap-1 text-sm font-semibold text-slate-700 dark:text-slate-300"
                     >
+                      {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                       {week.name}
                     </button>
                     {summary && (
@@ -227,6 +249,7 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
                 </div>
               </div>
 
+              {isExpanded && (<>
               <div className="space-y-2 min-h-[60px]">
                 {weekBills.length === 0 ? (
                   <p className="py-4 text-center text-xs text-slate-400">Solte contas aqui</p>
@@ -256,26 +279,27 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
                       {formatCurrency(summary.totalBills)}
                     </span>
                   </div>
-                  {summary.isReceived ? (
-                    <>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-400">Recebido</span>
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(summary.totalReceived)}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-400">Saldo disponível</span>
-                        <span className={`font-semibold ${monthSummary.accumulatedBalance >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-red-600 dark:text-red-400'}`}>
-                          {formatCurrency(monthSummary.accumulatedBalance < 0 ? 0 : monthSummary.accumulatedBalance)}
-                        </span>
-                      </div>
-                    </>
-                  ) : (
+                  {summary.isReceived && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400">Recebido</span>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(summary.totalReceived)}</span>
+                    </div>
+                  )}
+                  {!summary.isReceived && summary.neededToRaise > 0 && (
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-400">Necessário arrecadar</span>
                       <span className="font-semibold text-amber-600 dark:text-amber-400">{formatCurrency(summary.neededToRaise)}</span>
                     </div>
                   )}
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">Saldo disponível</span>
+                    <span className={`font-semibold ${monthSummary.accumulatedBalance >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-red-600 dark:text-red-400'}`}>
+                      {formatCurrency(monthSummary.accumulatedBalance < 0 ? 0 : monthSummary.accumulatedBalance)}
+                    </span>
+                  </div>
                 </div>
+              )}
+              </>
               )}
             </div>
           );

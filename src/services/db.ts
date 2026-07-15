@@ -9,6 +9,7 @@ import type {
   VariableExpense,
   HistoryEntry,
   HistoryEventType,
+  Operator,
   Priority,
 } from '../types';
 
@@ -153,6 +154,8 @@ function mapHistory(r: Row): HistoryEntry {
     billId: r.bill_id ?? null,
     incomeId: r.income_id ?? null,
     expenseId: r.expense_id ?? null,
+    operatorId: r.operator_id ?? null,
+    operatorName: r.operator_name ?? '',
   };
 }
 
@@ -482,17 +485,33 @@ export async function fetchHistory(): Promise<HistoryEntry[]> {
 export async function insertHistory(input: {
   eventType: HistoryEventType; description: string; monthId?: string | null;
   weekId?: string | null; billId?: string | null; incomeId?: string | null; expenseId?: string | null;
+  operatorId?: string | null; operatorName?: string;
 }): Promise<void> {
   const row = {
     event_type: input.eventType, description: input.description,
     month_id: input.monthId ?? null, week_id: input.weekId ?? null,
     bill_id: input.billId ?? null, income_id: input.incomeId ?? null,
     expense_id: input.expenseId ?? null,
+    operator_id: input.operatorId ?? null,
+    operator_name: input.operatorName ?? '',
   };
   const { error } = await supabase.from('history').insert(row);
   if (error) {
     console.warn('[DB] history INSERT failed (non-fatal):', error.message);
   }
+}
+
+/* ── Operators ── */
+
+export async function fetchOperatorByPhone(phone: string): Promise<Operator | null> {
+  const { data, error } = await supabase.from('operators').select('*').eq('phone', phone).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const r = data as Row;
+  return {
+    id: r.id, name: r.name, phone: r.phone, active: r.active,
+    createdAt: r.created_at, updatedAt: r.updated_at,
+  };
 }
 
 /* ──────────────────────────────────────────────────────────

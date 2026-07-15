@@ -4,6 +4,7 @@ import type {
   Bill,
   Category,
   Income,
+  Operator,
   Priority,
   VariableExpense,
   Week,
@@ -29,11 +30,15 @@ const emptyData: AppData = {
   theme: 'dark',
 };
 
-export function useStore() {
+export function useStore(operator: Operator | null) {
   const [data, setData] = useState<AppData>(emptyData);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const settingsTimer = useRef<number | null>(null);
+
+  const op = operator;
+  const opId = op?.id ?? null;
+  const opName = op?.name ?? '';
 
   /* ── Load all data from Supabase on mount ── */
   useEffect(() => {
@@ -128,13 +133,15 @@ export function useStore() {
             eventType: 'conta_recorrente_recriada',
             description: `${inserted.length} conta(s) recorrente(s) recriada(s) automaticamente para ${newMonth.name}`,
             monthId: newMonth.id,
+            operatorId: opId, operatorName: opName,
           });
         }
         await db.insertHistory({
           eventType: 'mes_criado',
           description: `Mês ${newMonth.name} criado`,
           monthId: newMonth.id,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({
           ...d,
           months: [...d.months, newMonth],
@@ -197,7 +204,8 @@ export function useStore() {
           eventType: 'semana_criada',
           description: `${newWeeks.length} semana(s) criada(s)`,
           monthId,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({ ...d, weeks: [...d.weeks, ...newWeeks] }));
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Erro ao criar semanas');
@@ -214,7 +222,8 @@ export function useStore() {
           eventType: 'semana_alterada',
           description: `Semana alterada`,
           weekId,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({
           ...d,
           weeks: d.weeks.map((w) => (w.id === weekId ? { ...w, ...patch } : w)),
@@ -269,7 +278,8 @@ export function useStore() {
           description: `Conta "${newBill.name}" criada`,
           monthId: newBill.monthId,
           billId: newBill.id,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({ ...d, bills: [...d.bills, newBill] }));
         return newBill.id;
       } catch (err) {
@@ -288,7 +298,8 @@ export function useStore() {
           eventType: 'conta_alterada',
           description: `Conta alterada: ${Object.keys(patch).join(', ')}`,
           billId,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({
           ...d,
           bills: d.bills.map((b) => (b.id === billId ? { ...b, ...patch } : b)),
@@ -316,7 +327,8 @@ export function useStore() {
           description: `Conta movida de ${fromLabel} para ${toLabel}`,
           billId,
           weekId: weekId ?? undefined,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({
           ...d,
           bills: d.bills.map((b) => (b.id === billId ? { ...b, weekId } : b)),
@@ -340,7 +352,8 @@ export function useStore() {
           eventType: newPaid ? 'conta_paga' : 'conta_desmarcada',
           description: newPaid ? `Conta "${bill.name}" marcada como paga` : `Conta "${bill.name}" desmarcada como paga`,
           billId,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({
           ...d,
           bills: d.bills.map((b) =>
@@ -383,7 +396,8 @@ export function useStore() {
           description: `Recebimento "${newIncome.name}" cadastrado`,
           monthId: newIncome.monthId,
           incomeId: newIncome.id,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({ ...d, incomes: [...d.incomes, newIncome] }));
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Erro ao criar recebimento');
@@ -400,7 +414,8 @@ export function useStore() {
           eventType: 'recebimento_alterado',
           description: `Recebimento alterado`,
           incomeId,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({
           ...d,
           incomes: d.incomes.map((i) => (i.id === incomeId ? { ...i, ...patch } : i)),
@@ -436,13 +451,14 @@ export function useStore() {
         });
         await db.insertHistory({
           eventType: 'gasto_variavel_cadastrado',
-          description: `Gasto variável "${newExp.name}" cadastrado`,
+          description: `Gasto extra "${newExp.name}" cadastrado`,
           monthId: newExp.monthId || undefined,
           expenseId: newExp.id,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({ ...d, variableExpenses: [...d.variableExpenses, newExp] }));
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erro ao criar gasto variável');
+        setError(err instanceof Error ? err.message : 'Erro ao criar gasto extra');
       }
     },
     [patchData],
@@ -454,15 +470,16 @@ export function useStore() {
         await db.updateVariableExpense(expenseId, patch);
         await db.insertHistory({
           eventType: 'gasto_variavel_alterado',
-          description: `Gasto variável alterado`,
+          description: `Gasto extra alterado`,
           expenseId,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({
           ...d,
           variableExpenses: d.variableExpenses.map((e) => (e.id === expenseId ? { ...e, ...patch } : e)),
         }));
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erro ao atualizar gasto variável');
+        setError(err instanceof Error ? err.message : 'Erro ao atualizar gasto extra');
       }
     },
     [patchData],
@@ -474,7 +491,7 @@ export function useStore() {
         await db.deleteVariableExpense(expenseId);
         patchData((d) => ({ ...d, variableExpenses: d.variableExpenses.filter((e) => e.id !== expenseId) }));
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erro ao excluir gasto variável');
+        setError(err instanceof Error ? err.message : 'Erro ao excluir gasto extra');
       }
     },
     [patchData],
@@ -488,7 +505,8 @@ export function useStore() {
         await db.insertHistory({
           eventType: 'categoria_criada',
           description: `Categoria "${newCat.name}" criada`,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({ ...d, categories: [...d.categories, newCat] }));
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Erro ao criar categoria');
@@ -504,7 +522,8 @@ export function useStore() {
         await db.insertHistory({
           eventType: 'categoria_alterada',
           description: `Categoria alterada`,
-        });
+            operatorId: opId, operatorName: opName,
+          });
         patchData((d) => ({
           ...d,
           categories: d.categories.map((c) => (c.id === catId ? { ...c, ...patch } : c)),

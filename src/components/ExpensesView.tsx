@@ -60,14 +60,14 @@ export function ExpensesView({ store }: { store: Store }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Gastos Variáveis</h2>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Gastos Extras</h2>
           <p className="text-sm text-slate-500">Total: {formatCurrency(total)}</p>
         </div>
         <button
           onClick={() => openForm()}
           className="flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-700"
         >
-          <Plus size={16} /> Novo gasto
+          <Plus size={16} /> Novo gasto extra
         </button>
       </div>
 
@@ -76,13 +76,13 @@ export function ExpensesView({ store }: { store: Store }) {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar gastos..."
+          placeholder="Buscar gastos extras..."
           className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-white"
         />
       </div>
 
       {expenses.length === 0 ? (
-        <p className="py-8 text-center text-sm text-slate-400">Nenhum gasto variável registrado.</p>
+        <p className="py-8 text-center text-sm text-slate-400">Nenhum gasto extra registrado.</p>
       ) : (
         <div className="space-y-2">
           {expenses.map((exp) => (
@@ -111,7 +111,7 @@ export function ExpensesView({ store }: { store: Store }) {
         </div>
       )}
 
-      <Modal open={formOpen} onClose={() => setFormOpen(false)} title={editing ? 'Editar gasto' : 'Novo gasto variável'} size="sm">
+      <Modal open={formOpen} onClose={() => setFormOpen(false)} title={editing ? 'Editar gasto extra' : 'Novo gasto extra'} size="sm">
         <div className="space-y-4">
           <TextField label="Descrição" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Gasolina" autoFocus />
           <div className="grid grid-cols-2 gap-4">

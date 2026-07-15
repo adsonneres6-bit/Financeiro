@@ -37,8 +37,8 @@ const eventLabels: Record<string, string> = {
   semana_alterada: 'Semana alterada',
   recebimento_cadastrado: 'Recebimento cadastrado',
   recebimento_alterado: 'Recebimento alterado',
-  gasto_variavel_cadastrado: 'Gasto variável cadastrado',
-  gasto_variavel_alterado: 'Gasto variável alterado',
+  gasto_variavel_cadastrado: 'Gasto extra cadastrado',
+  gasto_variavel_alterado: 'Gasto extra alterado',
   mes_criado: 'Mês criado',
   categoria_criada: 'Categoria criada',
   categoria_alterada: 'Categoria alterada',
@@ -82,7 +82,7 @@ export function HistoryView({ store }: { store: Store }) {
       .finally(() => setHistoryLoading(false));
   }, [tab, data.bills.length, data.incomes.length, data.variableExpenses.length]);
 
-  const months = [...data.months].sort((a, b) => b.year - a.year || b.month - a.month);
+  const months = [...data.months].sort((a, b) => a.year - b.year || a.month - b.month);
 
   if (months.length === 0 && tab === 'months') {
     return (
@@ -285,7 +285,7 @@ export function HistoryView({ store }: { store: Store }) {
                       {varExpenses.length > 0 && (
                         <div className="rounded-lg border border-amber-200 bg-amber-50/30 p-3 dark:border-amber-500/30 dark:bg-amber-500/5">
                           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-                            Gastos Variáveis
+                            Gastos Extras
                           </p>
                           <div className="space-y-1">
                             {[...varExpenses]
@@ -341,6 +341,11 @@ export function HistoryView({ store }: { store: Store }) {
                     {eventLabels[entry.eventType] ?? entry.eventType}
                   </p>
                   <p className="text-xs text-slate-400">{entry.description}</p>
+                  {entry.operatorName && (
+                    <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Por: {entry.operatorName}
+                    </p>
+                  )}
                 </div>
                 <span className="flex-shrink-0 text-xs text-slate-400">
                   {formatDateTime(entry.eventTime)}

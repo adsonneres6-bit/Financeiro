@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Search, CheckCircle2, Circle, Inbox, Calendar, Wallet,
-  AlertCircle, Clock, ArrowRight } from 'lucide-react';
+  AlertCircle, Clock, ArrowRight, Zap } from 'lucide-react';
 import type { Store } from '../store';
 import type { Bill } from '../types';
-import { formatCurrency, formatDate, sortBillsByPriority, getWeeksOfMonth, computeAllWeekSummaries, computeMonthSummary } from '../utils';
+import { formatCurrency, formatDate, sortBillsByPriority, getWeeksOfMonth, computeAllWeekSummaries, computeAvailableBalance, isBillPaidEarly } from '../utils';
 import { getIcon } from '../icons';
 import { priorityLabels, weekStatusLabels } from '../store';
 import { Modal } from './Modal';
@@ -54,16 +54,14 @@ export function BillsView({ store }: BillsViewProps) {
 
   bills = sortBillsByPriority(bills);
 
-  const monthSummary = monthId ? computeMonthSummary(data, monthId) : null;
-  const availableBalance = monthSummary ? monthSummary.accumulatedBalance : 0;
+  // Global available balance — single source of truth
+  const availableBalance = computeAvailableBalance(data, monthId);
 
   const handlePayBill = (bill: Bill) => {
     if (bill.paid) {
       toggleBillPaid(bill.id);
       return;
     }
-    if (!selectedSummary?.isReceived) return;
-
     if (availableBalance >= bill.amount) {
       toggleBillPaid(bill.id);
     } else {
@@ -78,7 +76,17 @@ export function BillsView({ store }: BillsViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Contas</h2>
-          <p className="text-sm text-slate-500">Registre os pagamentos da semana ativa</p>
+          <p className="text-sm text-slate-500">Pague contas de qualquer semana com o saldo disponível</p>
+        </div>
+        {/* Global balance card */}
+        <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 dark:border-teal-500/30 dark:bg-teal-500/10">
+          <Wallet size={18} className="text-teal-600 dark:text-teal-400" />
+          <div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Saldo disponível</p>
+            <p className={`text-sm font-bold ${availableBalance >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-red-600 dark:text-red-400'}`}>
+              {formatCurrency(availableBalanceDisplay)}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -113,7 +121,7 @@ export function BillsView({ store }: BillsViewProps) {
         })}
       </div>
 
-      {/* Active week context card */}
+      {/* Selected week context card */}
       {selectedWeek && selectedSummary && (
         <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-700">
@@ -130,7 +138,6 @@ export function BillsView({ store }: BillsViewProps) {
             </div>
           </div>
 
-          {/* Dates row */}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-slate-100 px-4 py-2.5 text-sm dark:border-slate-700">
             {selectedWeek.startDate && selectedWeek.endDate && (
               <div className="flex items-center gap-1.5 text-slate-500">
@@ -146,7 +153,6 @@ export function BillsView({ store }: BillsViewProps) {
             )}
           </div>
 
-          {/* Financial summary */}
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-700/50">
               <p className="text-xs text-slate-400">Planejado</p>
@@ -160,28 +166,13 @@ export function BillsView({ store }: BillsViewProps) {
               <p className="text-xs text-slate-400">Pago</p>
               <p className="font-bold text-slate-900 dark:text-white">{formatCurrency(selectedSummary.paidTotal)}</p>
             </div>
-            {selectedSummary.isReceived ? (
-              <div className={`rounded-lg p-3 ${availableBalance >= 0 ? 'bg-teal-50 dark:bg-teal-500/10' : 'bg-red-50 dark:bg-red-500/10'}`}>
-                <p className="text-xs text-slate-400">Saldo disponível</p>
-                <p className={`font-bold ${availableBalance >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-red-600 dark:text-red-400'}`}>
-                  {formatCurrency(availableBalanceDisplay)}
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-lg bg-amber-50 p-3 dark:bg-amber-500/10">
-                <p className="text-xs text-slate-400">Necessário arrecadar</p>
-                <p className="font-bold text-amber-600 dark:text-amber-400">{formatCurrency(selectedSummary.neededToRaise)}</p>
-              </div>
-            )}
-          </div>
-
-          {!selectedSummary.isReceived && (
-            <div className="border-t border-slate-100 px-4 py-2.5 dark:border-slate-700">
-              <p className="text-xs text-slate-400">
-                Pagamentos serão liberados após a data de recebimento.
+            <div className={`rounded-lg p-3 ${availableBalance >= 0 ? 'bg-teal-50 dark:bg-teal-500/10' : 'bg-red-50 dark:bg-red-500/10'}`}>
+              <p className="text-xs text-slate-400">Saldo disponível</p>
+              <p className={`font-bold ${availableBalance >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-red-600 dark:text-red-400'}`}>
+                {formatCurrency(availableBalanceDisplay)}
               </p>
             </div>
-          )}
+          </div>
         </div>
       )}
 
@@ -221,7 +212,7 @@ export function BillsView({ store }: BillsViewProps) {
             const cat = data.categories.find((c) => c.id === bill.categoryId);
             const Icon = getIcon(bill.icon);
             const accentColor = cat?.color ?? '#3b82f6';
-            const canPay = !!selectedSummary?.isReceived;
+            const paidEarly = isBillPaidEarly(data, bill);
 
             return (
               <div
@@ -232,18 +223,17 @@ export function BillsView({ store }: BillsViewProps) {
                     : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800'
                 }`}
               >
-                {/* Pay/unpay button */}
+                {/* Pay/unpay button — always enabled if balance is sufficient */}
                 <button
                   onClick={() => handlePayBill(bill)}
-                  disabled={!canPay && !bill.paid}
                   className={`flex-shrink-0 transition-colors ${
                     bill.paid
                       ? 'text-white'
-                      : canPay
+                      : availableBalance >= bill.amount
                       ? 'text-slate-300 hover:text-emerald-500 dark:text-slate-600 dark:hover:text-emerald-400'
-                      : 'cursor-not-allowed text-slate-200 dark:text-slate-700'
+                      : 'text-slate-300 dark:text-slate-600'
                   }`}
-                  title={bill.paid ? 'Desmarcar pagamento' : canPay ? 'Marcar como paga' : 'Semana não recebida'}
+                  title={bill.paid ? 'Desmarcar pagamento' : availableBalance >= bill.amount ? 'Marcar como paga' : 'Saldo insuficiente'}
                 >
                   {bill.paid ? <CheckCircle2 size={22} /> : <Circle size={22} />}
                 </button>
@@ -266,6 +256,11 @@ export function BillsView({ store }: BillsViewProps) {
                     <span className={bill.paid ? '' : bill.priority === 'alta' ? 'text-red-500' : bill.priority === 'media' ? 'text-amber-500' : ''}>
                       · {priorityLabels[bill.priority]}
                     </span>
+                    {paidEarly && (
+                      <span className="flex items-center gap-0.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        <Zap size={10} /> Paga antecipadamente
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -274,7 +269,7 @@ export function BillsView({ store }: BillsViewProps) {
                   {formatCurrency(bill.amount)}
                 </span>
 
-                {/* Transfer button (always available) */}
+                {/* Transfer button */}
                 <button
                   onClick={() => setInsufficientBill(bill)}
                   className={`flex-shrink-0 rounded p-1.5 ${bill.paid ? 'text-emerald-100 hover:text-white' : 'text-slate-400 hover:text-blue-600'}`}

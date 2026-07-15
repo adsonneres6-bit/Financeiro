@@ -119,10 +119,41 @@ function isWeekReceived(week: Week, totalReceived: number): boolean {
   return false;
 }
 
+/**
+ * Available balance for a specific month:
+ * total incomes received - total bills paid - total variable expenses,
+ * scoped to the given monthId.
+ */
+export function computeAvailableBalance(data: AppData, monthId: string): number {
+  const totalIncomes = data.incomes
+    .filter((i) => i.monthId === monthId)
+    .reduce((s, i) => s + i.amount, 0);
+  const totalPaidBills = data.bills
+    .filter((b) => b.paid && b.monthId === monthId)
+    .reduce((s, b) => s + b.amount, 0);
+  const totalVariableExpenses = data.variableExpenses
+    .filter((e) => e.monthId === monthId)
+    .reduce((s, e) => s + e.amount, 0);
+  return totalIncomes - totalPaidBills - totalVariableExpenses;
+}
+
+/**
+ * Returns true if a bill was paid before its week's expected receipt date.
+ * Uses the bill's paidAt timestamp vs the week's expectedReceiptDate so the
+ * "Paga antecipadamente" status is permanent — it never reverts when the
+ * week's receipt date arrives.
+ */
+export function isBillPaidEarly(data: AppData, bill: Bill): boolean {
+  if (!bill.paid || !bill.paidAt || !bill.weekId) return false;
+  const week = data.weeks.find((w) => w.id === bill.weekId);
+  if (!week || !week.expectedReceiptDate) return false;
+  return new Date(bill.paidAt) < new Date(week.expectedReceiptDate);
+}
+
 export function computeWeekSummary(
   data: AppData,
   week: Week,
-  priorAccumulated: number,
+  _priorAccumulated: number,
 ): WeekSummary {
   const bills = getBillsOfWeek(data, week.id);
   const incomes = getIncomesOfWeek(data, week.id);
@@ -155,11 +186,11 @@ export function computeWeekSummary(
 
   if (received) {
     balance = totalReceived - paidTotal;
-    accumulatedBalance = priorAccumulated + balance;
+    accumulatedBalance = computeAvailableBalance(data, week.monthId);
     neededToRaise = Math.max(0, totalBills - totalReceived);
   } else {
     balance = 0;
-    accumulatedBalance = priorAccumulated;
+    accumulatedBalance = computeAvailableBalance(data, week.monthId);
     neededToRaise = totalBills;
   }
 
@@ -205,11 +236,10 @@ export function computeMonthSummary(data: AppData, monthId: string): MonthSummar
   const paidBills = bills.filter((b) => b.paid);
   const paidTotal = paidBills.reduce((s, b) => s + b.amount, 0);
 
-  // Total Gasto = contas pagas + gastos variáveis
   const totalGasto = paidTotal + totalVariable;
 
-  // Saldo Disponível = total recebido - total gasto
-  const accumulatedBalance = totalReceived - totalGasto;
+  // Saldo Disponível global = todos os recebimentos - todas as contas pagas - todos os gastos extras
+  const accumulatedBalance = computeAvailableBalance(data, monthId);
 
   const summaries = computeAllWeekSummaries(data, monthId);
   const totalNeededToRaise = summaries
