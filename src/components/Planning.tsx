@@ -48,6 +48,12 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
   const [moveBillTarget, setMoveBillTarget] = useState<Bill | null>(null);
   const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(new Set());
 
+  const month = monthId ? data.months.find((m) => m.id === monthId) : null;
+  const weeks = monthId ? data.weeks.filter((w) => w.monthId === monthId).sort((a, b) => a.order - b.order) : [];
+  const unplanned = monthId ? getUnplannedBills(data, monthId) : [];
+  const summaries = monthId ? computeAllWeekSummaries(data, monthId) : [];
+  const monthSummary = monthId ? computeMonthSummary(data, monthId) : null;
+
   // Auto-expand focused week
   useEffect(() => {
     if (focusWeekId) {
@@ -56,7 +62,7 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
     }
   }, [focusWeekId, onClearFocus]);
 
-  // Auto-expand active (non-completed) weeks on mount / when summaries change
+  // Auto-expand active (non-completed) weeks on mount / when month changes
   useEffect(() => {
     setExpandedWeeks((prev) => {
       const next = new Set(prev);
@@ -70,14 +76,21 @@ export function Planning({ store, onAddWeeks, focusWeekId, onClearFocus }: Plann
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthId]);
 
-  if (!monthId) return null;
-  const month = data.months.find((m) => m.id === monthId);
-  if (!month) return null;
-
-  const weeks = data.weeks.filter((w) => w.monthId === monthId).sort((a, b) => a.order - b.order);
-  const unplanned = getUnplannedBills(data, monthId);
-  const summaries = computeAllWeekSummaries(data, monthId);
-  const monthSummary = computeMonthSummary(data, monthId);
+  if (!monthId || !month || !monthSummary) {
+    return (
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Planejamento</h2>
+          <p className="text-sm text-slate-500">Arraste as contas ou use "Mover para" para distribuí-las</p>
+        </div>
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 py-16 text-center dark:border-slate-700">
+          <Layers size={40} className="mb-3 text-slate-300 dark:text-slate-600" />
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">Nenhum mês selecionado</p>
+          <p className="mt-1 text-xs text-slate-400">Crie um novo mês no seletor acima para começar o planejamento.</p>
+        </div>
+      </div>
+    );
+  }
 
   // Auto-expand the active week by default
   const toggleWeek = (weekId: string) => {
